@@ -77,7 +77,7 @@ class AppleDevices:
         return AppleDevices.IPAD if ipad else AppleDevices.SYSTEMS[family]
 
     def physical(self) -> list[Device]:
-        """The devices paired with this Mac, as devicectl reports them in its JSON file."""
+        """The devices paired with this Mac, as devicectl reports them in its JSON file. Its system, whether it is physical and its family are in `osPlatform`, `fidelity` and `productFamily`, or in `platform`, `reality` and `deviceType`, by the version of Xcode."""
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "devices.json"
             self.context.process.capture(["xcrun", "devicectl", "list", "devices", "--quiet", "--omit-deprecated-fields-in-json", "--json-output", output])
@@ -86,11 +86,11 @@ class AppleDevices:
         for device in devices:
             properties = device["properties"]
             hardware = properties["hardware"]
-            platform = hardware.get("platform")
-            if hardware.get("reality") != "physical" or (platform not in AppleDevices.DEVICE_TARGETS and platform != AppleDevices.WATCH):
+            platform = hardware.get("osPlatform", hardware.get("platform"))
+            if hardware.get("fidelity", hardware.get("reality")) != "physical" or (platform not in AppleDevices.DEVICE_TARGETS and platform != AppleDevices.WATCH):
                 continue
             state = properties.get("connection", {}).get("state", "unavailable")
-            system = AppleDevices.WATCH if platform == AppleDevices.WATCH else AppleDevices.system(platform, hardware.get("deviceType") == "iPad")
+            system = AppleDevices.WATCH if platform == AppleDevices.WATCH else AppleDevices.system(platform, hardware.get("productFamily", hardware.get("deviceType")) == "iPad")
             version = properties.get("software", {}).get("osVersionNumber", {}).get("stringValue", "")
             found.append(
                 Device(
